@@ -1,0 +1,6 @@
+pytest-homeassistant-custom-component
+# habluetooth 10 dropped util.recover_adapter, which the HA test fixtures patch
+habluetooth<10
+# What the modbus integration of the current Home Assistant asks for
+pymodbus
+modbus-connection[tmodbus]

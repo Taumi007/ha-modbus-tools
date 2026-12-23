@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;font-family:Roboto,Arial,sans-serif;background:#fafafa;
+--primary-text-color:#212121;--secondary-text-color:#727272;--primary-background-color:#fafafa;--card-background-color:#fff;--divider-color:#e0e0e0;--primary-color:#03a9f4;}
+html.dark body{background:#111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--primary-background-color:#111;--card-background-color:#1c1c1c;--divider-color:#333;}
+modbus-tools-panel{position:fixed;inset:0;}</style></head>
+<body><script type="module">
+// The panel with a heat pump behind a mock websocket; nothing leaves the page.
+const q = new URLSearchParams(location.search);
+if (q.has("dark")) document.documentElement.classList.add("dark");
+const regs = new Map();
+const put = (a, l) => l.forEach((v, i) => regs.set(a + i, v));
+put(100, [485, 352, 65493, 1, 0, 2150]);
+put(200, [0x4242, 0, 0, 0x420d]);
+put(210, [1, 0xe240]);
+put(300, [0x4465, 0x6d6f, 0x2057, 0x5020, 0x3132, 0, 0, 0]);
+put(400, Array(40).fill(0));
+const coils = new Map(Array.from({ length: 32 }, (_, i) => [i, i % 3 ? 0 : 1]));
+const none = { kind: "exception", code: 2, message: "" };
+const chunks = (table, start, count) => {
+  const space = table === "coil" || table === "discrete" ? coils : regs;
+  const out = [];
+  for (let a = start; a < start + count; a++) {
+    const last = out.at(-1), v = space.get(a);
+    if (v !== undefined) last?.values ? (last.values.push(v), last.count++) : out.push({ address: a, count: 1, values: [v] });
+    else last?.error ? last.count++ : out.push({ address: a, count: 1, error: none });
+  }
+  return out;
+};
+let buses = q.has("empty") ? [] : [
+  { id: "shared:tcp://192.168.1.50:502", kind: "shared", title: "Wärmepumpe", endpoint: "tcp://192.168.1.50:502", connected: true, saved: null, users: [{ title: "Wärmepumpe", domain: "hoval_modbus", units: [1] }] },
+  { id: "saved:a", kind: "saved", title: "RS485 Keller", endpoint: "/dev/ttyUSB0", connected: false, users: [], saved: { id: "a", name: "RS485 Keller", type: "serial", device: "/dev/ttyUSB0", baudrate: 9600, bytesize: 8, parity: "N", stopbits: 1, framer: "rtu" } },
+];
+const scans = [];
+const answers = {
+  buses: () => ({ buses }),
+  read: (m) => {
+    regs.set(100, 480 + Math.floor(Math.random() * 10));
+    const list = chunks(m.table, m.address, m.count);
+    return { chunks: list, aborted: null, requests: list.map((c) => ({ address: c.address, count: c.count, ms: 12.4, error: c.error ?? null })) };
+  },
+  identify: () => ({ objects: { 0: "Demo", 1: "WP12" }, server_id: "42 ff" }),
+  bus_save: (m) => { buses = [...buses, { id: "saved:b", kind: "saved", title: m.bus.name, endpoint: "x", connected: false, users: [], saved: { ...m.bus, id: "b" } }]; return { id: "saved:b", buses }; },
+  bus_delete: (m) => ({ buses: (buses = buses.filter((b) => b.id !== m.bus_id)) }),
+  scan_start: (m) => {
+    const s = { id: `s${scans.length}`, config: { unit: 1, probe: 0, ...m }, bus_title: "Wärmepumpe", started: new Date().toISOString(), state: "running", reason: null, message: null, done: 0, total: m.end - m.start + 1, requests: 0 };
+    scans.unshift(s);
+    return s;
+  },
+  scan_list: () => ({ scans }),
+  scan_stop: () => null,
+};
+const hass = {
+  language: q.get("lang") ?? "de", locale: { language: q.get("lang") ?? "de" }, dockedSidebar: "docked",
+  callWS: async (msg) => {
+    (window.calls ??= []).push(msg);
+    const answer = answers[msg.type.replace("modbus_tools/", "")];
+    if (!answer) throw new Error("no mock " + msg.type);
+    return structuredClone(answer(msg));
+  },
+  connection: { subscribeMessage: async (cb, msg) => {
+    const s = scans.find((x) => x.id === msg.scan);
+    cb({ event: "snapshot", ...s, chunks: [], units: [] });
+    const units = s.config.kind === "units";
+    let at = 0;
+    const timer = setInterval(() => {
+      const n = Math.min(Math.ceil(s.total / 5), s.total - at);
+      const part = units ? [] : chunks(s.config.table, s.config.start + at, n);
+      at += n;
+      Object.assign(s, { done: at, requests: s.requests + 40, state: at >= s.total ? "finished" : "running" });
+      if (at >= s.total) clearInterval(timer);
+      cb({ event: "delta", state: s.state, reason: null, message: null, done: s.done, total: s.total, requests: s.requests, chunks: part, units: units && at === n ? [{ unit: 1, error: none, ms: 14.1 }, { unit: 7, value: 42, ms: 15.3 }] : [] });
+    }, 150);
+    return () => clearInterval(timer);
+  } },
+};
+await import("../../custom_components/modbus_tools/frontend/modbus-tools-panel.js");
+const el = document.createElement("modbus-tools-panel");
+el.narrow = q.has("narrow");
+el.hass = hass;
+document.body.append(el);
+window.panel = el;
+</script></body></html>

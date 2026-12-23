@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ModbusTools",
+        "description": "Adds a panel to the sidebar that reads and scans devices on the Modbus connections Home Assistant already uses. It only reads and never writes to a device."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "ModbusTools is already set up."
+    }
+  }
+}

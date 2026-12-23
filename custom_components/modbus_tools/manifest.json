@@ -1,0 +1,15 @@
+{
+  "domain": "modbus_tools",
+  "name": "ModbusTools",
+  "after_dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "codeowners": ["@Taumi007"],
+  "config_flow": true,
+  "dependencies": ["modbus"],
+  "documentation": "https://github.com/Taumi007/ha-modbus-tools",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Taumi007/ha-modbus-tools/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0-beta.1"
+}
