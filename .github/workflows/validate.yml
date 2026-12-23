@@ -32,6 +32,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -r requirements_test.txt ruff
+      - run: python tests/modbus_requirements.py | xargs pip install
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
