@@ -36,6 +36,7 @@ export class BusesView {
         u.units.map((n) => h("button", { class: "chip", title: t.open_explorer, onclick: () => open(n) }, `ID ${n}`)))),
       h("div", { class: "acts" },
         h("button", { class: "chip act", onclick: () => this.panel.scanner.findUnits(b.id) }, icon("radar"), t.find_devices),
+        h("button", { class: "chip act", onclick: () => this.panel.monitor.open(b.id) }, icon("ear-hearing"), t.monitor),
         b.saved ? h("button", { class: "icon-btn", title: t.edit, onclick: () => this.edit(b.saved) }, icon("pencil-outline")) : "",
         b.saved ? h("button", { class: "icon-btn", title: t.delete, onclick: () => this.remove(b) }, icon("delete-outline")) : ""));
   }

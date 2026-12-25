@@ -164,6 +164,7 @@ export class ScannerView {
     if (before !== this.scan.state || event === "snapshot") {
       this.drawForm();
       this.drawRecent();
+      if (this.scan.config.kind === "registers") this.mark();
     }
     this.drawStatus();
     // Drawing at most every now and then; the last event always gets drawn.
@@ -172,6 +173,13 @@ export class ScannerView {
       this.drawn = now;
       this.drawResult();
     } else this.drawSoon();
+  }
+
+  // Show which of the found addresses integrations request already.
+  async mark() {
+    const { config, id } = this.scan;
+    await this.panel.markUsage(this.pane, config);
+    if (this.scan.id === id && this.root?.isConnected) this.drawResult();
   }
 
   label(s) {
@@ -194,10 +202,12 @@ export class ScannerView {
     if (!s?.config) return this.statusEl.replaceChildren();
     const units = s.config.kind === "units";
     const found = units ? this.units.length : this.pane.data.size;
+    const used = units ? 0 : [...this.pane.data.keys()].filter((a) => this.pane.used.has(a)).length;
     const tone = { running: "busy", finished: "ok", stopped: "warn", failed: "bad" }[s.state];
     this.statusEl.replaceChildren(h("div", { class: "card-box" },
       h("div", { class: "status" }, h("b", {}, `${s.bus_title} · ${this.label(s)}`), h("span", { class: `pill ${tone}` }, t.scan_state[s.state]),
         found ? h("span", { class: "pill ok" }, t.answered(found)) : "",
+        used ? h("span", { class: "pill used", title: t.used_help }, t.used_n(used)) : "",
         h("span", { class: "muted small" }, units ? t.unit_progress(s.done, s.total) : t.scan_progress(s.done, s.total, s.requests)),
         h("span", { class: "grow" }),
         !units && found ? h("button", { class: "chip act", onclick: () => this.export() }, icon("download"), t.csv) : ""),

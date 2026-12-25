@@ -115,6 +115,7 @@ export class ExplorerView {
         if (first !== undefined) this.pane.sel = { start: first, len: 1 };
       } else this.pane.replace(r.chunks);
       this.key = key;
+      await this.panel.markUsage(this.pane, msg);
       this.table = msg.table;
       this.log = r.requests;
       this.took = Math.round(performance.now() - started);

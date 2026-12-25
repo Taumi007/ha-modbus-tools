@@ -32,6 +32,13 @@ let buses = q.has("empty") ? [] : [
   { id: "saved:a", kind: "saved", title: "RS485 Keller", endpoint: "/dev/ttyUSB0", connected: false, users: [], saved: { id: "a", name: "RS485 Keller", type: "serial", device: "/dev/ttyUSB0", baudrate: 9600, bytesize: 8, parity: "N", stopbits: 1, framer: "rtu" } },
 ];
 const scans = [];
+let heard = null, listening = false;
+const block = (kind, address, count, more) => ({ unit: 1, table: "holding", kind, address, count, requests: 12, failed: 0, every: 30, last: Date.now(), ms: 14.2, error: null, written: null, ...more });
+const hear = () => ({
+  since: Date.now() - 360000, requests: 37, dropped: 0,
+  blocks: [block("read", 100, 6), block("write", 103, 1, { requests: 1, every: null, written: [1] }), block("read", 200, 4, { every: 300, failed: 2 }), block("read", 500, 2, { failed: 12, error: none })],
+  spaces: [{ unit: 1, table: "holding", chunks: [...chunks("holding", 100, 6), ...chunks("holding", 200, 4), { address: 500, count: 2, error: none }] }],
+});
 const answers = {
   buses: () => ({ buses }),
   read: (m) => {
@@ -49,6 +56,12 @@ const answers = {
   },
   scan_list: () => ({ scans }),
   scan_stop: () => null,
+  monitor: () => ({ active: listening, heard }),
+  monitor_set: (m) => {
+    if (m.action !== "clear") listening = m.action === "start";
+    heard = m.action === "clear" ? null : (heard ?? hear());
+    return { active: listening, heard };
+  },
 };
 const hass = {
   language: q.get("lang") ?? "de", locale: { language: q.get("lang") ?? "de" }, dockedSidebar: "docked",

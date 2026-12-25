@@ -31,3 +31,15 @@ async def tools(hass):
     yield entry
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+@pytest.fixture
+async def ws(hass, tools, hass_ws_client, socket_enabled):
+    client = await hass_ws_client(hass)
+
+    async def call(type_, **data):
+        await client.send_json_auto_id({"type": f"modbus_tools/{type_}", **data})
+        return await client.receive_json()
+
+    call.client = client
+    return call

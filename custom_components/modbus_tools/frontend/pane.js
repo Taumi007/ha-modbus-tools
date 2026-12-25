@@ -2,6 +2,7 @@
 // the inspector with every format of the selected registers on the right.
 import { ORDERS, SCALES, TYPES, ascii, bcd, bits, decode, findValue, hex, string, timestamp, toBytes } from "./decode.js";
 import { errorText } from "./i18n.js";
+import { span, usage } from "./heard.js";
 import { h, icon } from "./util.js";
 
 const PAGE = 256; // rows drawn at once
@@ -32,6 +33,7 @@ export class DataPane {
     this.data = new Map(); // address → value, in address order
     this.previous = new Map(); // address → value before the last change
     this.gaps = []; // {address, count, error}
+    this.used = new Map(); // address → requests of integrations that cover it
     this.sel = null;
     this.rows = PAGE;
   }
@@ -46,6 +48,10 @@ export class DataPane {
         else this.gaps.push({ ...c });
       }
     }
+  }
+
+  setUsage(blocks) {
+    this.used = usage(blocks);
   }
 
   // Replace the data by a new read of the same range and mark what changed.
@@ -191,7 +197,7 @@ export class DataPane {
       list.map((a) => {
         const v = this.data.get(a);
         if (v === undefined) return h("span", { class: "hc miss" }, this.isBits ? "·" : "····");
-        const el = h("span", { class: `hc ${this.isBits ? (v ? "one" : "zero") : v === 0 ? "zero" : ""} ${this.previous.has(a) ? "changed" : ""}`, dataset: { a } }, this.isBits ? String(v) : hex(v));
+        const el = h("span", { class: `hc ${this.isBits ? (v ? "one" : "zero") : v === 0 ? "zero" : ""} ${this.previous.has(a) ? "changed" : ""} ${this.used.has(a) ? "used" : ""}`, dataset: { a } }, this.isBits ? String(v) : hex(v));
         this.cells.set(a, el);
         return el;
       }),
@@ -208,7 +214,7 @@ export class DataPane {
     const v = this.data.get(a);
     const two = [v, this.data.get(a + 1)];
     const wide = (type) => h("span", {}, this.show(decode(two, type, this.order), type));
-    const el = h("div", { class: `lrow ${this.previous.has(a) ? "changed" : ""}`, dataset: { a } },
+    const el = h("div", { class: `lrow ${this.previous.has(a) ? "changed" : ""} ${this.used.has(a) ? "used" : ""}`, dataset: { a } },
       h("span", { class: "ha", title: `0x${hex(a)}` }, this.panel.addr(a)), h("span", {}, hex(v)), h("span", {}, v), h("span", {}, decode([v], "int16")),
       wide("uint32"), wide("int32"), wide("float32"), h("span", { class: "l" }, ascii([v])));
     this.cells.set(a, el);
@@ -301,6 +307,16 @@ export class DataPane {
     return this.panel.num(value * scale, TYPES[type]?.float ? (type === "float64" ? 12 : 7) : 15);
   }
 
+  // Which requests of integrations cover the first selected address.
+  usedBy(start) {
+    const t = this.t;
+    const blocks = this.used.get(start);
+    if (!blocks) return "";
+    return h("section", { class: "section" }, h("h3", {}, t.requested), blocks.map((b) =>
+      h("div", { class: "kv" }, h("span", {}, `${b.kind === "read" ? t.heard_read : t.heard_write} ${this.panel.addr(b.address)}${b.count > 1 ? `–${this.panel.addr(b.address + b.count - 1)}` : ""}`),
+        h("b", {}, b.every !== null ? t.about_every(span(b.every)) : t.times(b.requests)))));
+  }
+
   drawInspector() {
     const t = this.t;
     const scroll = this.inspEl.scrollTop;
@@ -318,7 +334,7 @@ export class DataPane {
       h("button", { class: "icon-btn", title: t.shorter, disabled: len <= 1, onclick: () => this.select(start, len - 1) }, icon("minus")),
       h("button", { class: "icon-btn", title: t.longer, onclick: () => this.select(start, len + 1) }, icon("plus")));
     if (this.isBits) {
-      this.inspEl.replaceChildren(head, h("div", { class: "kv" }, h("span", {}, t.bits), h("b", { class: "mono" }, regs(len).map((v) => v ?? "·").join(""))));
+      this.inspEl.replaceChildren(head, h("div", { class: "kv" }, h("span", {}, t.bits), h("b", { class: "mono" }, regs(len).map((v) => v ?? "·").join(""))), h("div", { class: "insp-body" }, this.usedBy(start)));
       return;
     }
     const pick = (n) => () => this.select(start, n);
@@ -348,7 +364,8 @@ export class DataPane {
         section(t.bits64, table(["uint64", "int64", "float64"], 4)),
         section(t.text_time,
           kv(t.text, string(regs(len)) || t.none), kv(t.text_swapped, string(regs(len), true) || t.none),
-          ...stamps.map(([id, d]) => kv(`${t.time} ${id}`, d.toLocaleString(this.panel.lang), 2)))));
+          ...stamps.map(([id, d]) => kv(`${t.time} ${id}`, d.toLocaleString(this.panel.lang), 2))),
+        this.usedBy(start)));
     this.inspEl.scrollTop = scroll;
   }
 }

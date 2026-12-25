@@ -88,6 +88,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--mt-accent); color: var(--text-primary-color, #fff); font-weight: 500; white-space: nowrap; }
 .form .btn, .form > .chip { align-self: flex-end; }
 .btn.danger { background: var(--mt-bad); }
+.btn:disabled { opacity: .5; cursor: default; }
 .btn.busy { opacity: .6; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--mt-div); background: var(--mt-card); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .chip:hover { background: var(--mt-hover); }
@@ -126,6 +127,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .hc[data-a]:hover { background: var(--mt-hover); }
 .hc.zero { color: var(--mt-sub); }
 .hc.one { font-weight: 700; color: var(--mt-accent); }
+.hc.used { box-shadow: inset 0 -2px var(--mt-accent); border-radius: 0; }
+.lrow.used { box-shadow: inset 3px 0 var(--mt-accent); }
+.pill.used { color: var(--mt-text); border-bottom: 2px solid var(--mt-accent); border-radius: 4px; }
 .hc.miss { color: var(--mt-div); }
 .hs { padding-left: 16px !important; color: var(--mt-sub); white-space: pre; letter-spacing: 1px; }
 .changed { color: var(--mt-warn) !important; font-weight: 700; }
@@ -144,7 +148,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .list { display: flex; flex-direction: column; border: 1px solid var(--mt-div); border-radius: 12px; overflow: hidden; background: var(--mt-card); }
 .item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; background: transparent; text-align: left; width: 100%; }
 .item + .item { border-top: 1px solid var(--mt-div); }
-button.item:hover { background: var(--mt-hover); }
+button.item:disabled { cursor: default; }
+button.item:not(:disabled):hover { background: var(--mt-hover); }
 .item .ico { color: var(--mt-sub); }
 .item .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .item .sub { color: var(--mt-sub); font-size: 12px; }

@@ -1,7 +1,9 @@
 // ModbusTools panel: read registers by hand, scan ranges, and list the buses.
 import { BusesView } from "./buses.js";
 import { ExplorerView } from "./explorer.js";
+import { blocksOf } from "./heard.js";
 import { texts } from "./i18n.js";
+import { MonitorView } from "./monitor.js";
 import { ScannerView } from "./scanner.js";
 import { STYLE } from "./style.js";
 import { fireEvent, h, icon } from "./util.js";
@@ -18,6 +20,7 @@ class ModbusToolsPanel extends HTMLElement {
     this.view = "explorer";
     this.explorer = new ExplorerView(this);
     this.scanner = new ScannerView(this);
+    this.monitor = new MonitorView(this);
     this.busesView = new BusesView(this);
   }
 
@@ -33,6 +36,7 @@ class ModbusToolsPanel extends HTMLElement {
         this.toggleAttribute("phone", phone);
         this.explorer.pane.refresh();
         this.scanner.pane.refresh();
+        this.monitor.pane.refresh();
       }
     };
     this._fit();
@@ -43,6 +47,7 @@ class ModbusToolsPanel extends HTMLElement {
       if (document.visibilityState !== "visible" || !this.shell) return;
       this.load();
       this.explorer.schedule();
+      if (this.view === "monitor") this.monitor.load();
     };
     document.addEventListener("visibilitychange", this._visible);
     if (this.shell) {
@@ -57,6 +62,7 @@ class ModbusToolsPanel extends HTMLElement {
     document.removeEventListener("visibilitychange", this._visible);
     this.explorer.stop();
     this.scanner.leave();
+    this.monitor.leave();
   }
 
   set hass(hass) {
@@ -82,6 +88,12 @@ class ModbusToolsPanel extends HTMLElement {
   // ── Helpers for the views ───────────────────────────────────────────────
   call(type, data = {}) {
     return this.hass.callWS({ type: `modbus_tools/${type}`, ...data });
+  }
+
+  // Mark in a data view what integrations request, if the bus was listened to.
+  async markUsage(pane, { bus, unit, table }) {
+    const { heard } = await this.call("monitor", { bus }).catch(() => ({}));
+    pane.setUsage(blocksOf(heard, unit, table));
   }
 
   num(value, digits = 7) {
@@ -138,7 +150,7 @@ class ModbusToolsPanel extends HTMLElement {
       h("header", {},
         h("button", { class: "icon-btn menu-btn", title: "Menu", onclick: () => fireEvent(this, "hass-toggle-menu") }, icon("menu")),
         h("div", { class: "brand" }, icon("magnify-scan"), h("span", { class: "name" }, "ModbusTools")),
-        h("nav", { class: "tabs" }, tab("explorer", t.explorer, "table-search"), tab("scanner", t.scanner, "radar"), tab("buses", t.buses, "lan")),
+        h("nav", { class: "tabs" }, tab("explorer", t.explorer, "table-search"), tab("scanner", t.scanner, "radar"), tab("monitor", t.monitor, "ear-hearing"), tab("buses", t.buses, "lan")),
         h("span", { class: "grow" }),
         h("span", { class: "ro", title: t.read_only_help }, icon("shield-check-outline"), h("span", { class: "tl" }, t.read_only))),
       this.main);
@@ -148,7 +160,7 @@ class ModbusToolsPanel extends HTMLElement {
   }
 
   get current() {
-    return { explorer: this.explorer, scanner: this.scanner, buses: this.busesView }[this.view];
+    return { explorer: this.explorer, scanner: this.scanner, monitor: this.monitor, buses: this.busesView }[this.view];
   }
 
   async load() {
@@ -164,7 +176,7 @@ class ModbusToolsPanel extends HTMLElement {
   setBuses(buses) {
     this.buses = buses;
     // With one bus there is nothing to choose.
-    for (const view of [this.explorer, this.scanner]) {
+    for (const view of [this.explorer, this.scanner, this.monitor]) {
       if (!buses.some((b) => b.id === view.f.bus) && buses.length === 1) view.set("bus", buses[0].id);
     }
     if (this.current.root?.isConnected) this.current.sync();
@@ -173,6 +185,7 @@ class ModbusToolsPanel extends HTMLElement {
   setView(view) {
     if (view !== "explorer") this.explorer.stop();
     if (view !== "scanner") this.scanner.leave();
+    if (view !== "monitor") this.monitor.leave();
     this.view = view;
     for (const [k, el] of Object.entries(this.tabs)) el.classList.toggle("active", k === view);
     this.main.replaceChildren(this.current.render());

@@ -85,6 +85,12 @@ class FakeDevice:
             vendor, code = b"Taumi", b"WP12"
             objects = bytes((0, len(vendor))) + vendor + bytes((1, len(code))) + code
             return bytes((0x2B, 0x0E, 1, 1, 0, 0, 2)) + objects
+        if function in (6, 16):
+            address, value = struct.unpack(">HH", pdu[1:5])
+            self.requests.append((unit, function, address, 1 if function == 6 else value))
+            written = [value] if function == 6 else struct.unpack(f">{value}H", pdu[6:])
+            self.units[unit].update({address + i: v for i, v in enumerate(written)})
+            return pdu[:5]
         if function not in (1, 3):
             self.requests.append((unit, function, 0, 0))
             return bytes((function | 0x80, 1))

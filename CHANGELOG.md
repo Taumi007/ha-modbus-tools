@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- **Mitlesen:** Neuer Tab. Zeigt je Bus und Gerät, welche Adressen andere Integrationen lesen oder schreiben, wie oft, mit welchen Fehlern und mit welchem letzten Wert – im Hex-Raster und in allen Formaten. ModbusTools hört dabei nur zu und schickt nichts. Für gemeinsam genutzte Verbindungen und Hubs aus configuration.yaml.
+- **Explorer und Scanner** unterstreichen Adressen, die eine Integration laut Mitlesen schon abfragt.
+
 ## 0.1.0-beta.1
 
 Erste Version.

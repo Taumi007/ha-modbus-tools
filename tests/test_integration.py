@@ -14,18 +14,6 @@ from custom_components.modbus_tools import buses
 
 
 @pytest.fixture
-async def ws(hass, tools, hass_ws_client, socket_enabled):
-    client = await hass_ws_client(hass)
-
-    async def call(type_, **data):
-        await client.send_json_auto_id({"type": f"modbus_tools/{type_}", **data})
-        return await client.receive_json()
-
-    call.client = client
-    return call
-
-
-@pytest.fixture
 async def saved(ws, device):
     """The device as a link added in the panel."""
     bus = {"name": "WP", "type": "tcp", "host": "127.0.0.1", "port": device.port}

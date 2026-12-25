@@ -18,6 +18,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -55,6 +56,10 @@ _HUB_CALLS = {HOLDING: "holding", INPUT: "input", COIL: "coil", DISCRETE: "discr
 
 IDLE_SECONDS = 15
 """How long a link stays open after the last request, for the next one."""
+
+
+OWN_REQUEST: ContextVar[bool] = ContextVar("modbus_tools_own_request", default=False)
+"""Set around our own requests, so that listening leaves them out."""
 
 
 class BusError(HomeAssistantError):
@@ -227,6 +232,7 @@ class SharedSession(Session):
 
     async def _call(self, unit_id: int, timeout: float, method: str, *args: Any) -> Any:
         unit = await self._unit(unit_id)
+        own = OWN_REQUEST.set(True)
         try:
             # The connection's own timeout belongs to everyone on it, so ours
             # is applied around the request instead of being set there.
@@ -241,6 +247,8 @@ class SharedSession(Session):
             raise ReadFailure(CONNECTION, message=str(err)) from err
         except ModbusError as err:
             raise ReadFailure(PROTOCOL, message=str(err)) from err
+        finally:
+            OWN_REQUEST.reset(own)
 
     async def read(
         self, unit_id: int, table: str, address: int, count: int, timeout: float

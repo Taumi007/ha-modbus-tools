@@ -54,10 +54,18 @@ const DE = {
   find_devices: "Geräte suchen", name: "Name", type: "Art", types: { tcp: "Modbus TCP", rtuovertcp: "RTU über TCP", udp: "Modbus UDP", serial: "Seriell (RS485)" },
   host: "Host", port: "Port", device: "Anschluss", device_help: "z. B. /dev/serial/by-id/usb-…", baudrate: "Baudrate", bytesize: "Datenbits", parity: "Parität", parities: { N: "Keine", E: "Gerade", O: "Ungerade" }, stopbits: "Stoppbits", framer: "Protokoll",
   second_link: "Nutzt eine Integration das Gerät über eine eigene Verbindung, öffnet ModbusTools eine zweite. Manche Geräte erlauben nur eine.",
+  monitor: "Mitlesen", listen_start: "Mitlesen starten", listen_stop: "Stoppen", listen_clear: "Leeren", listening: "Liest mit", listen_stopped: "Gestoppt",
+  listen_help: "Hört nur zu und schickt selbst nichts. Läuft im Hintergrund weiter, bis du es stoppst oder Home Assistant neu startet. Viele Integrationen lesen ganze Blöcke: Eine angefragte Adresse muss dort nicht verwendet werden.",
+  listen_hint: "Bus wählen und Mitlesen starten. Dann siehst du, welche Adressen deine Integrationen auf diesem Bus abfragen oder schreiben, und die letzten Werte dazu.",
+  heard_nothing: "Noch keine Anfrage gehört. Die nächste kommt, sobald eine Integration das Gerät abfragt.", heard_no_values: "Zu diesen Anfragen kam noch kein Wert.",
+  heard_since: (s, n) => `seit ${s} · ${n === 1 ? "1 Anfrage" : `${n} Anfragen`}`, heard_dropped: (n) => `${n} nicht gemerkt, zu viele verschiedene`,
+  heard_values: "Werte", heard_requests: "Anfragen", heard_read: "Lesen", heard_write: "Schreiben", heard_show: "Werte zeigen",
+  about_every: (s) => `etwa alle ${s}`, times: (n) => `${n}-mal`, last_at: (s) => `zuletzt ${s}`, failed_n: (n) => `${n} Fehler`, more_requests: (n) => `${n} weitere Anfragen`,
+  requested: "Von Integration angefragt", used_n: (n) => `${n} davon angefragt`, used_help: "Diese Adressen fragt eine Integration schon ab, laut Mitlesen auf diesem Bus.",
   errors: {
     1: "Funktion nicht unterstützt", 2: "Adresse gibt es nicht", 3: "Ungültige Anfrage", 4: "Gerätefehler", 5: "Gerät braucht länger", 6: "Gerät beschäftigt",
     8: "Speicherfehler", 10: "Gateway findet keinen Weg", 11: "Gerät am Gateway antwortet nicht",
-    timeout: "Keine Antwort", connection: "Keine Verbindung", protocol: "Unlesbare Antwort", exception: (c) => `Fehlercode ${c}`,
+    cancelled: "Abgebrochen", refused: "Vom Gerät abgelehnt", timeout: "Keine Antwort", connection: "Keine Verbindung", protocol: "Unlesbare Antwort", exception: (c) => `Fehlercode ${c}`,
   },
 };
 
@@ -115,10 +123,18 @@ const EN = {
   find_devices: "Find devices", name: "Name", type: "Type", types: { tcp: "Modbus TCP", rtuovertcp: "RTU over TCP", udp: "Modbus UDP", serial: "Serial (RS485)" },
   host: "Host", port: "Port", device: "Port", device_help: "e.g. /dev/serial/by-id/usb-…", baudrate: "Baud rate", bytesize: "Data bits", parity: "Parity", parities: { N: "None", E: "Even", O: "Odd" }, stopbits: "Stop bits", framer: "Protocol",
   second_link: "If an integration uses the device over a connection of its own, ModbusTools opens a second one. Some devices allow only one.",
+  monitor: "Listen", listen_start: "Start listening", listen_stop: "Stop", listen_clear: "Clear", listening: "Listening", listen_stopped: "Stopped",
+  listen_help: "Only listens and sends nothing itself. Goes on in the background until you stop it or Home Assistant restarts. Many integrations read whole blocks: a requested address is not necessarily used there.",
+  listen_hint: "Choose a bus and start listening. You then see which addresses your integrations read or write on this bus, with the latest values.",
+  heard_nothing: "No request heard yet. The next one comes when an integration polls the device.", heard_no_values: "These requests have not returned a value yet.",
+  heard_since: (s, n) => `since ${s} · ${n === 1 ? "1 request" : `${n} requests`}`, heard_dropped: (n) => `${n} not kept, too many different ones`,
+  heard_values: "Values", heard_requests: "Requests", heard_read: "Read", heard_write: "Write", heard_show: "Show values",
+  about_every: (s) => `about every ${s}`, times: (n) => (n === 1 ? "once" : `${n} times`), last_at: (s) => `last ${s}`, failed_n: (n) => (n === 1 ? "1 error" : `${n} errors`), more_requests: (n) => `${n} more requests`,
+  requested: "Requested by integrations", used_n: (n) => `${n} of them requested`, used_help: "An integration requests these addresses already, as heard on this bus.",
   errors: {
     1: "Function not supported", 2: "No such address", 3: "Invalid request", 4: "Device failure", 5: "Device needs more time", 6: "Device busy",
     8: "Memory error", 10: "Gateway has no path", 11: "Device behind gateway does not answer",
-    timeout: "No answer", connection: "No connection", protocol: "Unreadable answer", exception: (c) => `Error code ${c}`,
+    cancelled: "Cancelled", refused: "Refused by the device", timeout: "No answer", connection: "No connection", protocol: "Unreadable answer", exception: (c) => `Error code ${c}`,
   },
 };
 
@@ -129,6 +145,7 @@ export function texts(hass) {
 // A failure as sent by the backend, in words.
 export function errorText(t, error) {
   if (!error) return "";
+  if (error.kind === "exception" && error.code === null) return t.errors.refused; // hubs do not tell
   if (error.kind === "exception") return t.errors[error.code] ?? t.errors.exception(error.code);
   return t.errors[error.kind] ?? error.message;
 }

@@ -12,6 +12,7 @@ from homeassistant.helpers.typing import ConfigType
 from .buses import SessionPool
 from .const import DOMAIN
 from .jobs import ScanManager
+from .monitor import Monitor
 from .panel import async_register_panel, async_remove_panel
 from .websocket import async_register_commands
 
@@ -22,6 +23,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 class ToolsData:
     pool: SessionPool
     scans: ScanManager
+    monitor: Monitor
 
 
 type ToolsConfigEntry = ConfigEntry[ToolsData]
@@ -34,12 +36,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ToolsConfigEntry) -> bool:
     pool = SessionPool(hass, entry)
-    entry.runtime_data = ToolsData(pool, ScanManager(hass, entry, pool))
+    entry.runtime_data = ToolsData(pool, ScanManager(hass, entry, pool), Monitor())
     await async_register_panel(hass)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ToolsConfigEntry) -> bool:
+    entry.runtime_data.monitor.stop_all()
     await entry.runtime_data.scans.async_stop_all()
     await entry.runtime_data.pool.async_close()
     async_remove_panel(hass)

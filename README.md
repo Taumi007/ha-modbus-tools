@@ -30,6 +30,33 @@ Integrationen mit eigener Verbindung (ohne die gemeinsame Funktion) sieht
 ModbusTools nicht. Ihr Gerät lässt sich als eigener Bus anlegen; das öffnet eine
 zweite Verbindung, die nicht jedes Gerät erlaubt.
 
+## Mitlesen
+
+Zeigt, was andere Integrationen auf einem Bus abfragen: Bus wählen, *Mitlesen
+starten*, warten. Je Gerät und Registerart erscheinen
+
+- **Werte:** die zuletzt gelesenen Werte im Hex-Raster, mit dem Inspektor in
+  allen Formaten
+- **Anfragen:** jede verschiedene Lese- und Schreibanfrage mit Häufigkeit,
+  Zeitpunkt, Dauer und Fehlern
+
+Explorer und Scanner unterstreichen diese Adressen ebenfalls. Nach einem Scan
+sieht man so, was ein Gerät anbietet, aber keine Integration abfragt.
+
+ModbusTools hört nur zu; auf dem Bus gibt es keine einzige Anfrage mehr. Zu
+wissen:
+
+- Angefragt heißt nicht verwendet: Viele Integrationen lesen ganze Blöcke samt
+  Adressen, die sie nicht brauchen.
+- Gemerkt wird ab dem Start und nur im Arbeitsspeicher. Ein Neustart von Home
+  Assistant beendet das Mitlesen.
+- Es geht bei gemeinsam genutzten Verbindungen und Hubs aus configuration.yaml,
+  nicht bei Integrationen mit eigener Verbindung und nicht bei Geräten, die
+  außerhalb von Home Assistant miteinander reden.
+- Home Assistant bietet dafür keine offizielle Schnittstelle. Ändert ein Update
+  die genutzten Stellen, meldet das Panel, dass Mitlesen nicht geht; die
+  Integrationen arbeiten normal weiter.
+
 ## Explorer
 
 Bus, Geräte-ID, Registerart, Adresse (dezimal oder `0x…`) und Anzahl eingeben,

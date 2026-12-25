@@ -14,6 +14,7 @@ from homeassistant.util.ulid import ulid_now
 from .buses import BIT_TABLES, TABLES, BusError, list_buses
 from .const import CONF_BUSES, DOMAIN
 from .core.engine import MAX_ADDRESS, MAX_BITS, MAX_REGISTERS, RangeReader, ScanAborted
+from .monitor import watch_key
 
 MAX_READ = 2000
 
@@ -59,6 +60,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_scan_delete,
         ws_scan_list,
         ws_scan_subscribe,
+        ws_monitor,
+        ws_monitor_set,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -234,9 +237,7 @@ def ws_scan_start(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> 
         if config["kind"] == "units" and config["end"] > 255:
             raise HomeAssistantError("Unit ids end at 255")
         entry = _entry(hass)
-        bus = next((b for b in list_buses(hass, entry) if b.id == config["bus"]), None)
-        if bus is None:
-            raise BusError("This bus no longer exists")
+        bus = _bus(hass, entry, config["bus"])
         job = entry.runtime_data.scans.start(config, bus.title)
     except HomeAssistantError as err:
         _fail(connection, msg, err)
@@ -301,3 +302,57 @@ def ws_scan_subscribe(hass: HomeAssistant, connection: Any, msg: dict[str, Any])
     connection.subscriptions[msg["id"]] = job.subscribe(
         lambda event: connection.send_message(websocket_api.event_message(msg["id"], event))
     )
+
+
+def _heard(hass: HomeAssistant, entry: Any, bus_id: str) -> dict[str, Any]:
+    """What was heard on a bus; the panel polls this."""
+    bus = _bus(hass, entry, bus_id)
+    watch = entry.runtime_data.monitor.watches.get(watch_key(bus))
+    if watch is None:
+        return {"active": False, "heard": None}
+    return {"active": watch.active, "heard": watch.recorder.snapshot()}
+
+
+def _bus(hass: HomeAssistant, entry: Any, bus_id: str) -> Any:
+    for bus in list_buses(hass, entry):
+        if bus.id == bus_id:
+            return bus
+    raise BusError("This bus no longer exists")
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "modbus_tools/monitor", vol.Required("bus"): str}
+)
+@callback
+def ws_monitor(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    try:
+        connection.send_result(msg["id"], _heard(hass, _entry(hass), msg["bus"]))
+    except HomeAssistantError as err:
+        _fail(connection, msg, err)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "modbus_tools/monitor_set",
+        vol.Required("bus"): str,
+        vol.Required("action"): vol.In(("start", "stop", "clear")),
+    }
+)
+@callback
+def ws_monitor_set(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Start or stop listening to a bus, or forget what was heard."""
+    try:
+        entry = _entry(hass)
+        monitor = entry.runtime_data.monitor
+        bus = _bus(hass, entry, msg["bus"])
+        if msg["action"] == "start":
+            monitor.start(bus)
+        elif msg["action"] == "stop":
+            monitor.stop(watch_key(bus))
+        else:
+            monitor.clear(watch_key(bus))
+        connection.send_result(msg["id"], _heard(hass, entry, msg["bus"]))
+    except HomeAssistantError as err:
+        _fail(connection, msg, err)
